@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+<meta charset="UTF-8">
+<title>CivicTech SaaS</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+
+<script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<link rel="stylesheet"
+href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+</head>
+
+<body class="bg-gray-100">
+
+<div id="app"></div>
+
+<script>
+
+const {useState,useEffect}=React
+
+function urgency(text){
+
+text=text.toLowerCase()
+
+if(text.includes("danger")||text.includes("accident")||text.includes("broken"))
+return "High"
+
+return "Normal"
+
+}
+
+function App(){
+
+const [page,setPage]=useState("home")
+
+const [petitions,setPetitions]=useState(
+JSON.parse(localStorage.getItem("petitions"))||[]
+)
+
+const [title,setTitle]=useState("")
+const [desc,setDesc]=useState("")
+const [search,setSearch]=useState("")
+
+useEffect(()=>{
+localStorage.setItem("petitions",JSON.stringify(petitions))
+},[petitions])
+
+function createPetition(){
+
+const p={
+id:Date.now(),
+title,
+desc,
+urgency:urgency(desc),
+signatures:0,
+goal:100,
+created:Date.now()
+}
+
+setPetitions([...petitions,p])
+
+setPage("petitions")
+
+}
+
+function sign(id){
+
+setPetitions(petitions.map(p=>{
+if(p.id===id)p.signatures++
+return p
+}))
+
+}
+
+const trending=[...petitions].sort((a,b)=>
+(b.signatures+(Date.now()-b.created)/10000000)
+-
+(a.signatures+(Date.now()-a.created)/10000000)
+)
+
+const filtered=trending.filter(p=>
+p.title.toLowerCase().includes(search.toLowerCase())
+)
+
+return(
+
+<div>
+
+{/* NAVBAR */}
+
+<div class="bg-blue-600 text-white p-4 flex justify-between">
+
+<h1 class="font-bold text-xl">CivicTech</h1>
+
+<div class="space-x-4">
+
+<button onClick={()=>setPage("home")}>Home</button>
+<button onClick={()=>setPage("petitions")}>Petitions</button>
+<button onClick={()=>setPage("create")}>Create</button>
+<button onClick={()=>setPage("dashboard")}>Dashboard</button>
+<button onClick={()=>setPage("map")}>Map</button>
+
+</div>
+
+</div>
+
+{/* HOME */}
+
+{page==="home" &&
+
+<div class="text-center p-20">
+
+<h2 class="text-4xl font-bold mb-4">
+Digital Civic Engagement Platform
+</h2>
+
+<p class="text-gray-600 mb-6">
+Create petitions, collect signatures and improve communities.
+</p>
+
+<button
+class="bg-blue-600 text-white px-6 py-3 rounded"
+onClick={()=>setPage("create")}
+>
+Start Petition
+</button>
+
+</div>
+
+}
+
+{/* CREATE */}
+
+{page==="create" &&
+
+<div class="max-w-xl mx-auto p-10">
+
+<h2 class="text-2xl font-bold mb-4">Create Petition</h2>
+
+<input
+class="border p-2 w-full mb-3"
+placeholder="Title"
+onChange={e=>setTitle(e.target.value)}
+/>
+
+<textarea
+class="border p-2 w-full mb-3"
+placeholder="Describe issue"
+onChange={e=>setDesc(e.target.value)}
+/>
+
+<button
+class="bg-blue-600 text-white px-4 py-2"
+onClick={createPetition}
+>
+Submit
+</button>
+
+</div>
+
+}
+
+{/* PETITIONS */}
+
+{page==="petitions" &&
+
+<div class="p-10 max-w-3xl mx-auto">
+
+<input
+class="border p-2 w-full mb-6"
+placeholder="Search petitions"
+onChange={e=>setSearch(e.target.value)}
+/>
+
+{filtered.map(p=>{
+
+const progress=(p.signatures/p.goal)*100
+
+return(
+
+<div class="bg-white p-6 mb-4 rounded shadow">
+
+<h3 class="font-bold text-lg">{p.title}</h3>
+
+<p class="text-gray-600">{p.desc}</p>
+
+<p class="text-sm mt-2">
+Urgency: <b>{p.urgency}</b>
+</p>
+
+<div class="bg-gray-200 h-2 mt-3">
+
+<div
+class="bg-green-500 h-2"
+style={{width:progress+"%"}}
+></div>
+
+</div>
+
+<p class="text-sm mt-1">
+{p.signatures}/{p.goal} supporters
+</p>
+
+<button
+class="bg-green-600 text-white px-3 py-1 mt-3"
+onClick={()=>sign(p.id)}
+>
+Support
+</button>
+
+</div>
+
+)
+
+})}
+
+</div>
+
+}
+
+{/* DASHBOARD */}
+
+{page==="dashboard" &&
+
+<div class="p-10 max-w-xl mx-auto">
+
+<h2 class="text-xl font-bold mb-4">Analytics</h2>
+
+<canvas id="chart"></canvas>
+
+</div>
+
+}
+
+{/* MAP */}
+
+{page==="map" &&
+
+<div id="map" style={{height:"500px"}}></div>
+
+}
+
+</div>
+
+)
+
+}
+
+ReactDOM.createRoot(document.getElementById("app"))
+.render(<App/>)
+
+setTimeout(()=>{
+
+const ctx=document.getElementById("chart")
+
+if(ctx){
+
+new Chart(ctx,{
+type:"bar",
+data:{
+labels:["Petitions"],
+datasets:[{
+data:[
+(JSON.parse(localStorage.getItem("petitions"))||[]).length
+]
+}]
+}
+})
+
+}
+
+},500)
+
+setTimeout(()=>{
+
+if(document.getElementById("map")){
+
+const map=L.map('map').setView([17.385,78.4867],12)
+
+L.tileLayer(
+'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
+).addTo(map)
+
+L.marker([17.385,78.4867]).addTo(map)
+.bindPopup("Reported civic issue")
+
+}
+
+},500)
+
+</script>
+
+</body>
+</html>
